@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: seatvision-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-seatvision}
+      POSTGRES_USER: ${POSTGRES_USER:-seatvision}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-seatvision_dev_secret}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-seatvision} -d ${POSTGRES_DB:-seatvision}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - seatvision-net
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: seatvision-api
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-5001}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-seatvision};Username=${POSTGRES_USER:-seatvision};Password=${POSTGRES_PASSWORD:-seatvision_dev_secret}"
+      Cors__AllowedOrigins__0: "http://localhost:3000"
+      Cors__AllowedOrigins__1: "http://localhost:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - seatvision-net
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: seatvision-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-3001}:3000"
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:8080
+    depends_on:
+      - api
+    networks:
+      - seatvision-net
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  seatvision-net:
+    driver: bridge
