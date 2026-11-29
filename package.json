@@ -8,6 +8,7 @@
     "build:web": "pnpm --filter @seatvision/web build",
     "test:web": "pnpm --filter @seatvision/web test",
     "lint:web": "pnpm --filter @seatvision/web lint",
+    "asset:stadium": "python assets/stadium/generate_stadium_glb.py",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
     "docker:build": "docker compose build"

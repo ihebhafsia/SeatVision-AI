@@ -76,6 +76,9 @@ The Phase 03 stadium map is available at `http://localhost:3001/stadium`. It loa
 records through the `/api/v1/stadiums/{stadiumId}/sections` API and clearly labels unavailable
 data when the API or database is offline.
 
+Phase 04 provides an original simplified stadium GLB at
+`/assets/stadium/bernabeu-2024-v1.glb`. Regenerate it with `pnpm asset:stadium`.
+
 ---
 
 ## Testing & Quality Assurance
