@@ -72,6 +72,10 @@ pnpm install
 pnpm --filter @seatvision/web dev
 ```
 
+The Phase 03 stadium map is available at `http://localhost:3001/stadium`. It loads section
+records through the `/api/v1/stadiums/{stadiumId}/sections` API and clearly labels unavailable
+data when the API or database is offline.
+
 ---
 
 ## Testing & Quality Assurance

@@ -25,6 +25,9 @@ export function Header() {
           <Link href="/" className="transition-colors hover:text-primary">
             Overview
           </Link>
+          <Link href="/stadium" className="transition-colors hover:text-primary text-muted-foreground">
+            Stadium Map
+          </Link>
           <Link href="#features" className="transition-colors hover:text-primary text-muted-foreground">
             Architecture
           </Link>

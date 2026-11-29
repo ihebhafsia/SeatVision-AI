@@ -52,6 +52,7 @@ SeatVision-AI/
 
 ### 3.1. Web Client (`apps/web`)
 - **Rendering Layer:** Hybrid 2D/3D visualization. Renders interactive SVG maps with fallback for low-power devices, and WebGL Three.js scenes for volumetric 3D exploration.
+- **Phase 03 2D Map:** `/stadium` provides an accessible SVG stadium map backed by `/api/v1/stadiums/{stadiumId}/sections`. Selection state, zoom, keyboard pan, loading, and unavailable-data states are implemented on the client.
 - **State Management:** Reactive client state with zero external SaaS dependencies.
 - **API Client:** Proxies requests through `/api/v1/*` to backend services.
 

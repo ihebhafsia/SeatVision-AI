@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ApiHealthBanner } from "@/components/api-health-banner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -22,9 +23,12 @@ export default function Home() {
         </p>
 
         <div className="flex flex-wrap justify-center gap-4 pt-2">
-          <Button size="lg" className="gap-2">
-            <Box className="h-4 w-4" /> Explore 3D Stadium (Phase 05)
-          </Button>
+          <Link
+            href="/stadium"
+            className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-8 text-base font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+          >
+            <Box className="h-4 w-4" /> Explore 2D Stadium Map
+          </Link>
           <Button variant="outline" size="lg" className="gap-2">
             <Calculator className="h-4 w-4" /> Sightline Calculator
           </Button>
