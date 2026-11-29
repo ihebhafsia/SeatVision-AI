@@ -1,0 +1,59 @@
+# Dependencies & Package Managers
+node_modules/
+.pnpm-store/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build Outputs & Generated Assets
+dist/
+build/
+.next/
+out/
+bin/
+obj/
+*.user
+*.suo
+
+# Python & AI Services
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.onnx
+*.pt
+*.pth
+*.bin
+
+# Local Environment Variables & Secrets
+.env
+.env*.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+*.key
+*.cert
+
+# Data Governance Exclusions (Per DATA_SOURCES.md)
+data/raw/
+data/cache/
+data/reference_docs/
+assets/stadium/blender/*.blend1
+assets/stadium/blender/*.fbx
+assets/stadium/blender/*.obj
+
+# OS & IDE Metadata
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
