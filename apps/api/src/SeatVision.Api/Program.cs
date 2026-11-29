@@ -23,7 +23,16 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? "Host=localhost;Port=5433;Database=seatvision;Username=seatvision;Password=seatvision_dev_secret";
 
 builder.Services.AddDbContext<SeatVisionDbContext>(options =>
-    options.UseNpgsql(connectionString));
+{
+    if (connectionString.Contains("InMemory", StringComparison.OrdinalIgnoreCase))
+    {
+        options.UseInMemoryDatabase("SeatVisionInMemory");
+    }
+    else
+    {
+        options.UseNpgsql(connectionString);
+    }
+});
 
 // Configure CORS
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() 
@@ -41,6 +50,28 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// Auto-migrate and seed database on startup
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    var logger = services.GetRequiredService<ILogger<Program>>();
+    try
+    {
+        var context = services.GetRequiredService<SeatVisionDbContext>();
+        if (!context.Database.IsInMemory())
+        {
+            // Apply migrations or ensure database created
+            await context.Database.EnsureCreatedAsync();
+        }
+        await DatabaseSeeder.SeedAsync(context);
+        logger.LogInformation("Database verified and seeded successfully.");
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "Database connection not available at startup. Continuing with offline resilience.");
+    }
+}
 
 // Global RFC 7807 Exception Handler
 app.UseExceptionHandler(exceptionHandlerApp =>
