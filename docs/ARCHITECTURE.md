@@ -54,6 +54,7 @@ SeatVision-AI/
 - **Rendering Layer:** Hybrid 2D/3D visualization. Renders interactive SVG maps with fallback for low-power devices, and WebGL Three.js scenes for volumetric 3D exploration.
 - **Phase 03 2D Map:** `/stadium` provides an accessible SVG stadium map backed by `/api/v1/stadiums/{stadiumId}/sections`. Selection state, zoom, keyboard pan, loading, and unavailable-data states are implemented on the client.
 - **Phase 04 Stadium Asset:** `apps/web/public/assets/stadium/bernabeu-2024-v1.glb` is an original, CC0-1.0 procedural GLB generated from SI Y-up coordinates. Source, license, limits, and geometry metadata are maintained under `assets/stadium/`.
+- **Phase 05 3D Explorer:** The stadium page lazy-loads a React Three Fiber scene and GLB, shares selected database section IDs with the 2D map, and retains an explicit WebGL fallback. Orbit controls and device-pixel-ratio limits reduce rendering cost.
 - **State Management:** Reactive client state with zero external SaaS dependencies.
 - **API Client:** Proxies requests through `/api/v1/*` to backend services.
 

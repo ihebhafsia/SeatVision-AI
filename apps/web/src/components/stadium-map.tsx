@@ -28,6 +28,11 @@ interface PagedSections {
   totalCount: number;
 }
 
+interface StadiumMapProps {
+  selectedId?: string;
+  onSelectedIdChange?: (sectionId: string) => void;
+}
+
 const STANDS = ["Lateral Oeste", "Lateral Este", "Fondo Norte", "Fondo Sur"];
 const TIER_ORDER = [
   "Grada Baja",
@@ -50,7 +55,7 @@ function getBandIndex(tier: string) {
   return index >= 0 ? index : 0;
 }
 
-export function StadiumMap() {
+export function StadiumMap({ selectedId, onSelectedIdChange }: StadiumMapProps = {}) {
   const [sections, setSections] = useState<Section[]>([]);
   const [selected, setSelected] = useState<Section | null>(null);
   const [loading, setLoading] = useState(true);
@@ -74,7 +79,9 @@ export function StadiumMap() {
 
       const data = (await sectionsResponse.json()) as PagedSections;
       setSections(data.items);
-      setSelected((current) => current ?? data.items[0] ?? null);
+      const initialSelection = data.items.find((section) => section.id === selectedId) ?? data.items[0] ?? null;
+      setSelected(initialSelection);
+      if (!selectedId && initialSelection) onSelectedIdChange?.(initialSelection.id);
     } catch (caught) {
       setSections([]);
       setSelected(null);
@@ -87,6 +94,12 @@ export function StadiumMap() {
   useEffect(() => {
     loadSections();
   }, []);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    const next = sections.find((section) => section.id === selectedId);
+    if (next) setSelected(next);
+  }, [selectedId, sections]);
 
   const sectionsByStand = useMemo(() => {
     return STANDS.reduce<Record<string, Section[]>>((result, stand) => {
@@ -131,7 +144,10 @@ export function StadiumMap() {
     }
   };
 
-  const selectSection = (section: Section) => setSelected(section);
+  const selectSection = (section: Section) => {
+    setSelected(section);
+    onSelectedIdChange?.(section.id);
+  };
 
   const renderStandSections = (
     stand: string,

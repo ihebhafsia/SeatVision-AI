@@ -79,6 +79,10 @@ data when the API or database is offline.
 Phase 04 provides an original simplified stadium GLB at
 `/assets/stadium/bernabeu-2024-v1.glb`. Regenerate it with `pnpm asset:stadium`.
 
+The stadium page provides a lazy-loaded 3D explorer with orbit, zoom, reset, and database-backed
+section selection alongside the accessible 2D map. WebGL-unavailable environments can switch to
+the 2D view; the model is illustrative, not survey-grade.
+
 ---
 
 ## Testing & Quality Assurance
