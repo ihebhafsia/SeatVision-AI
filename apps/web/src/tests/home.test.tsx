@@ -7,7 +7,7 @@ describe('Home Page', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
-        service: 'SeatVision.Api',
+        service: 'CineVision.Api',
         version: '0.1.0',
         status: 'healthy',
         database: 'connected',
@@ -19,23 +19,23 @@ describe('Home Page', () => {
     await act(async () => {
       render(<Home />);
     });
-    expect(screen.getByText(/See Before You Book/i)).toBeInTheDocument();
-    expect(screen.getByText(/Santiago Bernabéu Sightlines & Pricing/i)).toBeInTheDocument();
+    expect(screen.getByText(/Choose your seat/i)).toBeInTheDocument();
+    expect(screen.getByText(/Preview your experience/i)).toBeInTheDocument();
   });
 
   it('renders core architectural feature cards', async () => {
     await act(async () => {
       render(<Home />);
     });
-    expect(screen.getByText(/2D\/3D Hybrid Engine/i)).toBeInTheDocument();
-    expect(screen.getByText(/Sightline Ray-Tracer/i)).toBeInTheDocument();
-    expect(screen.getByText(/ASP.NET Core & EF Core/i)).toBeInTheDocument();
+    expect(screen.getByText(/Procedural auditorium/i)).toBeInTheDocument();
+    expect(screen.getByText(/Preview, not a promise/i)).toBeInTheDocument();
+    expect(screen.getByText(/Built to preserve/i)).toBeInTheDocument();
   });
 
   it('renders the data integrity guarantee banner', async () => {
     await act(async () => {
       render(<Home />);
     });
-    expect(screen.getByText(/Data Integrity Guarantee/i)).toBeInTheDocument();
+    expect(screen.getByText(/Clear about what is simulated/i)).toBeInTheDocument();
   });
 });

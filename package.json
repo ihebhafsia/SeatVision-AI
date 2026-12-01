@@ -1,14 +1,14 @@
 {
-  "name": "seatvision-ai",
+  "name": "cinevision-ai",
   "version": "0.1.0",
   "private": true,
-  "description": "SeatVision AI — Santiago Bernabéu Sightline & Ticket Decision Platform",
+  "packageManager": "pnpm@10.28.2",
+  "description": "CineVision AI — cinema seat visualization and booking platform",
   "scripts": {
-    "dev:web": "pnpm --filter @seatvision/web dev",
-    "build:web": "pnpm --filter @seatvision/web build",
-    "test:web": "pnpm --filter @seatvision/web test",
-    "lint:web": "pnpm --filter @seatvision/web lint",
-    "asset:stadium": "python assets/stadium/generate_stadium_glb.py",
+    "dev:web": "pnpm --filter @cinevision/web dev",
+    "build:web": "pnpm --filter @cinevision/web build",
+    "test:web": "pnpm --filter @cinevision/web test",
+    "lint:web": "pnpm --filter @cinevision/web lint",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
     "docker:build": "docker compose build"

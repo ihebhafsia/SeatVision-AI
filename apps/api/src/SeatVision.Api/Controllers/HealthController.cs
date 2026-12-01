@@ -39,7 +39,7 @@ public class HealthController : ControllerBase
 
         var response = new
         {
-            service = "SeatVision.Api",
+            service = "CineVision.Api",
             version = "0.1.0",
             status = "healthy",
             timestamp = DateTime.UtcNow.ToString("o"),

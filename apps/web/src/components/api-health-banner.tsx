@@ -15,7 +15,7 @@ interface HealthState {
 export function ApiHealthBanner() {
   const [health, setHealth] = useState<HealthState>({
     status: "loading",
-    service: "SeatVision.Api",
+    service: "CineVision.Api",
     version: "v0.1.0",
     timestamp: "",
     database: "unknown",
@@ -29,7 +29,7 @@ export function ApiHealthBanner() {
         const data = await res.json();
         setHealth({
           status: "healthy",
-          service: data.service || "SeatVision.Api",
+          service: data.service || "CineVision.Api",
           version: data.version || "0.1.0",
           timestamp: data.timestamp || new Date().toISOString(),
           database: data.database || "connected",
@@ -54,7 +54,7 @@ export function ApiHealthBanner() {
         </div>
         <div>
           <div className="flex items-center gap-2">
-            <span className="font-semibold">ASP.NET Core Web API</span>
+            <span className="font-semibold">CineVision API</span>
             {health.status === "loading" && (
               <Badge variant="secondary" className="gap-1 text-xs">
                 <RefreshCw className="h-3 w-3 animate-spin" /> Checking...

@@ -10,130 +10,84 @@ public class SeatVisionDbContext : DbContext
     {
     }
 
-    public DbSet<Stadium> Stadiums => Set<Stadium>();
-    public DbSet<GeometryVersion> GeometryVersions => Set<GeometryVersion>();
-    public DbSet<Section> Sections => Set<Section>();
-    public DbSet<Row> Rows => Set<Row>();
-    public DbSet<Seat> Seats => Set<Seat>();
-    public DbSet<Viewpoint> Viewpoints => Set<Viewpoint>();
+    public DbSet<CinemaAuditorium> CinemaAuditoriums => Set<CinemaAuditorium>();
+    public DbSet<SeatingZone> SeatingZones => Set<SeatingZone>();
+    public DbSet<CinemaSeat> CinemaSeats => Set<CinemaSeat>();
+    public DbSet<Movie> Movies => Set<Movie>();
+    public DbSet<MovieScreening> MovieScreenings => Set<MovieScreening>();
+    public DbSet<CinemaTicket> CinemaTickets => Set<CinemaTicket>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        // Stadium
-        modelBuilder.Entity<Stadium>(entity =>
+        modelBuilder.Entity<CinemaAuditorium>(entity =>
         {
+            entity.ToTable("CinemaAuditoriums");
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.Slug).IsUnique();
             entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
             entity.Property(e => e.Slug).IsRequired().HasMaxLength(100);
-            entity.Property(e => e.City).IsRequired().HasMaxLength(100);
-            entity.Property(e => e.Country).IsRequired().HasMaxLength(100);
             entity.Property(e => e.SourceId).IsRequired().HasMaxLength(100);
             entity.Property(e => e.Confidence).HasConversion<int>();
         });
 
-        // GeometryVersion
-        modelBuilder.Entity<GeometryVersion>(entity =>
+        modelBuilder.Entity<SeatingZone>(entity =>
         {
+            entity.ToTable("SeatingZones");
             entity.HasKey(e => e.Id);
-            entity.HasIndex(e => new { e.StadiumId, e.VersionTag }).IsUnique();
-            entity.Property(e => e.VersionTag).IsRequired().HasMaxLength(50);
-            entity.Property(e => e.Description).HasMaxLength(250);
-            entity.Property(e => e.MeshUri).HasMaxLength(500);
+            entity.HasIndex(e => new { e.AuditoriumId, e.Code }).IsUnique();
+            entity.Property(e => e.Code).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Category).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.SimulatedPrice).HasPrecision(8, 2);
             entity.Property(e => e.Confidence).HasConversion<int>();
-
-            entity.HasOne(e => e.Stadium)
-                  .WithMany(s => s.GeometryVersions)
-                  .HasForeignKey(e => e.StadiumId)
-                  .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Auditorium).WithMany(a => a.Zones).HasForeignKey(e => e.AuditoriumId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        // Section
-        modelBuilder.Entity<Section>(entity =>
+        modelBuilder.Entity<CinemaSeat>(entity =>
         {
+            entity.ToTable("CinemaSeats");
             entity.HasKey(e => e.Id);
-            entity.HasIndex(e => new { e.StadiumId, e.Code }).IsUnique();
-            entity.HasIndex(e => e.Stand);
-            entity.HasIndex(e => e.TierLevel);
-            entity.HasIndex(e => e.CategoryCode);
-
-            entity.Property(e => e.Code).IsRequired().HasMaxLength(50);
-            entity.Property(e => e.Name).IsRequired().HasMaxLength(150);
-            entity.Property(e => e.Stand).IsRequired().HasMaxLength(50);
-            entity.Property(e => e.TierLevel).IsRequired().HasMaxLength(50);
-            entity.Property(e => e.Gate).HasMaxLength(50);
-            entity.Property(e => e.Vomitorio).HasMaxLength(50);
-            entity.Property(e => e.CategoryCode).IsRequired().HasMaxLength(20);
-            entity.Property(e => e.SourceId).IsRequired().HasMaxLength(100);
+            entity.HasIndex(e => new { e.AuditoriumId, e.SeatCode }).IsUnique();
+            entity.HasIndex(e => new { e.AuditoriumId, e.RowNumber, e.SeatNumber }).IsUnique();
+            entity.Property(e => e.SeatCode).IsRequired().HasMaxLength(10);
             entity.Property(e => e.Confidence).HasConversion<int>();
-
-            entity.HasOne(e => e.Stadium)
-                  .WithMany(s => s.Sections)
-                  .HasForeignKey(e => e.StadiumId)
-                  .OnDelete(DeleteBehavior.Restrict);
-
-            entity.HasOne(e => e.GeometryVersion)
-                  .WithMany(g => g.Sections)
-                  .HasForeignKey(e => e.GeometryVersionId)
-                  .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Auditorium).WithMany(a => a.Seats).HasForeignKey(e => e.AuditoriumId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.SeatingZone).WithMany(z => z.Seats).HasForeignKey(e => e.SeatingZoneId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        // Row
-        modelBuilder.Entity<Row>(entity =>
+        modelBuilder.Entity<Movie>(entity =>
         {
+            entity.ToTable("Movies");
             entity.HasKey(e => e.Id);
-            entity.HasIndex(e => new { e.SectionId, e.RowNumber }).IsUnique();
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Rating).IsRequired().HasMaxLength(20);
             entity.Property(e => e.Confidence).HasConversion<int>();
-
-            entity.HasOne(e => e.Section)
-                  .WithMany(s => s.Rows)
-                  .HasForeignKey(e => e.SectionId)
-                  .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // Seat
-        modelBuilder.Entity<Seat>(entity =>
+        modelBuilder.Entity<MovieScreening>(entity =>
         {
+            entity.ToTable("MovieScreenings");
             entity.HasKey(e => e.Id);
-            entity.HasIndex(e => new { e.RowId, e.SeatNumber }).IsUnique();
-            entity.HasIndex(e => e.SectionId);
+            entity.Property(e => e.Format).IsRequired().HasMaxLength(40);
             entity.Property(e => e.Confidence).HasConversion<int>();
-
-            entity.HasOne(e => e.Row)
-                  .WithMany(r => r.Seats)
-                  .HasForeignKey(e => e.RowId)
-                  .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasOne(e => e.Section)
-                  .WithMany()
-                  .HasForeignKey(e => e.SectionId)
-                  .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.AuditoriumId, e.StartsAtUtc });
+            entity.HasOne(e => e.Movie).WithMany(m => m.Screenings).HasForeignKey(e => e.MovieId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Auditorium).WithMany(a => a.Screenings).HasForeignKey(e => e.AuditoriumId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        // Viewpoint
-        modelBuilder.Entity<Viewpoint>(entity =>
+        modelBuilder.Entity<CinemaTicket>(entity =>
         {
+            entity.ToTable("CinemaTickets");
             entity.HasKey(e => e.Id);
-            entity.HasIndex(e => e.SectionId);
-            entity.Property(e => e.QualityRating).IsRequired().HasMaxLength(50);
+            entity.HasIndex(e => new { e.MovieScreeningId, e.CinemaSeatId }).IsUnique();
+            entity.Property(e => e.Price).HasPrecision(8, 2);
+            entity.Property(e => e.Currency).IsRequired().HasMaxLength(3);
+            entity.Property(e => e.Availability).IsRequired().HasMaxLength(30);
             entity.Property(e => e.Confidence).HasConversion<int>();
-
-            entity.HasOne(e => e.Section)
-                  .WithMany(s => s.Viewpoints)
-                  .HasForeignKey(e => e.SectionId)
-                  .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasOne(e => e.Row)
-                  .WithMany(r => r.Viewpoints)
-                  .HasForeignKey(e => e.RowId)
-                  .OnDelete(DeleteBehavior.SetNull);
-
-            entity.HasOne(e => e.Seat)
-                  .WithMany()
-                  .HasForeignKey(e => e.SeatId)
-                  .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(e => e.MovieScreening).WithMany(s => s.Tickets).HasForeignKey(e => e.MovieScreeningId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.CinemaSeat).WithMany(s => s.Tickets).HasForeignKey(e => e.CinemaSeatId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

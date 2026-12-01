@@ -5,28 +5,26 @@ using SeatVision.Api.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add Controllers & Swagger
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
     {
-        Title = "SeatVision AI API",
+        Title = "CineVision AI API",
         Version = "v1",
-        Description = "Stadium Sightline Calculation, Seat Visibility Assessment, and Ticket Pricing Decision Platform."
+        Description = "Cinema auditorium geometry, screenings, seats, and simulated ticket data."
     });
 });
 
-// Configure PostgreSQL DbContext
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Host=localhost;Port=5433;Database=seatvision;Username=seatvision;Password=seatvision_dev_secret";
 
 builder.Services.AddDbContext<SeatVisionDbContext>(options =>
 {
     if (connectionString.Contains("InMemory", StringComparison.OrdinalIgnoreCase))
     {
-        options.UseInMemoryDatabase("SeatVisionInMemory");
+        options.UseInMemoryDatabase("CineVisionInMemory");
     }
     else
     {
@@ -34,8 +32,7 @@ builder.Services.AddDbContext<SeatVisionDbContext>(options =>
     }
 });
 
-// Configure CORS
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() 
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? new[] { "http://localhost:3000", "http://localhost:3001" };
 
 builder.Services.AddCors(options =>
@@ -51,61 +48,52 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// Auto-migrate and seed database on startup
 using (var scope = app.Services.CreateScope())
 {
-    var services = scope.ServiceProvider;
-    var logger = services.GetRequiredService<ILogger<Program>>();
+    var context = scope.ServiceProvider.GetRequiredService<SeatVisionDbContext>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
     try
     {
-        var context = services.GetRequiredService<SeatVisionDbContext>();
         if (!context.Database.IsInMemory())
         {
-            // Apply migrations or ensure database created
             await context.Database.EnsureCreatedAsync();
+            await CinemaSchemaMigrator.ApplyAsync(context);
         }
-        await DatabaseSeeder.SeedAsync(context);
-        logger.LogInformation("Database verified and seeded successfully.");
+        await CinemaSeeder.SeedAsync(context);
+        logger.LogInformation("Cinema schema verified and demo auditorium seeded.");
     }
     catch (Exception ex)
     {
-        logger.LogWarning(ex, "Database connection not available at startup. Continuing with offline resilience.");
+        logger.LogWarning(ex, "Database connection unavailable at startup. Continuing with offline resilience.");
     }
 }
 
-// Global RFC 7807 Exception Handler
 app.UseExceptionHandler(exceptionHandlerApp =>
 {
     exceptionHandlerApp.Run(async context =>
     {
+        var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
         context.Response.ContentType = "application/problem+json";
-        var exceptionHandlerPathFeature = context.Features.Get<IExceptionHandlerPathFeature>();
-        var exception = exceptionHandlerPathFeature?.Error;
-
-        var statusCode = StatusCodes.Status500InternalServerError;
-        var problemDetails = new ApiErrorResponse
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        await context.Response.WriteAsJsonAsync(new ApiErrorResponse
         {
-            Status = statusCode,
+            Status = StatusCodes.Status500InternalServerError,
             Title = "An unhandled error occurred.",
             Detail = app.Environment.IsDevelopment() ? exception?.Message : "An unexpected internal server error occurred.",
             Instance = context.Request.Path,
             TraceId = context.TraceIdentifier,
             Timestamp = DateTime.UtcNow
-        };
-
-        context.Response.StatusCode = statusCode;
-        await context.Response.WriteAsJsonAsync(problemDetails);
+        });
     });
 });
 
-// Enable Swagger in Development and Staging
 if (app.Environment.IsDevelopment() || app.Environment.IsStaging())
 {
     app.UseSwagger();
-    app.UseSwaggerUI(c =>
+    app.UseSwaggerUI(options =>
     {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "SeatVision AI API v1");
-        c.RoutePrefix = "swagger";
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "CineVision AI API v1");
+        options.RoutePrefix = "swagger";
     });
 }
 
@@ -115,5 +103,4 @@ app.MapControllers();
 
 app.Run();
 
-// Partial declaration for WebApplicationFactory in integration tests
 public partial class Program { }

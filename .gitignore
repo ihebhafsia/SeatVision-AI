@@ -46,9 +46,6 @@ env/
 data/raw/
 data/cache/
 data/reference_docs/
-assets/stadium/blender/*.blend1
-assets/stadium/blender/*.fbx
-assets/stadium/blender/*.obj
 
 # OS & IDE Metadata
 .DS_Store

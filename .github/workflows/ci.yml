@@ -27,11 +27,11 @@ jobs:
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile=false
 
-      - name: Type Check & Lint
-        run: pnpm --filter @seatvision/web build
+      - name: Type Check & Build
+        run: pnpm --filter @cinevision/web build
 
       - name: Run Vitest Suite
-        run: pnpm --filter @seatvision/web test
+        run: pnpm --filter @cinevision/web test
 
   api-tests:
     name: Backend API & Integration Tests

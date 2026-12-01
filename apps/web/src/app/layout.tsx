@@ -4,8 +4,8 @@ import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 
 export const metadata: Metadata = {
-  title: "SeatVision AI — See Before You Book | Santiago Bernabéu",
-  description: "Decision-support platform for stadium sightline calculation, seat visibility simulation, and ticket pricing intelligence.",
+  title: "CineVision AI — Choose your seat. Preview your experience.",
+  description: "Explore a simulated cinema auditorium and make an informed seat choice.",
 };
 
 export default function RootLayout({
