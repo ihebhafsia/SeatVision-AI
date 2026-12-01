@@ -2,7 +2,7 @@
 
 **Last Updated:** December 2026
 **Active Phase:** 05 — Project conversion and procedural 3D cinema
-**Status:** Implementation in progress
+**Status:** BLOCKED — frontend complete; backend Docker/migration verification unavailable
 
 ## Active phase checklist
 
