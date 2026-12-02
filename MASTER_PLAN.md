@@ -36,12 +36,16 @@ as audit records and must not be rewritten to erase prior implementation history
 - Clearly disclose that results use generated geometry and are not venue-verified or ergonomic guarantees.
 
 ### Phase 8 — Movies, screenings and smart pricing
-- Add movie/screening browsing and authorized price imports.
-- Mark stale, unavailable, or simulated offers clearly.
+- Browse movies and screenings from the cinema API, including screening details and provenance.
+- Compare zone-level offers with currency, source, observation time, and availability counts.
+- Label simulated, stale (older than six hours), and unavailable offers clearly.
+- Enable imports only through an explicitly authorized source and protected workflow; do not scrape or expose an unauthenticated write endpoint.
 
 ### Phase 9 — AI seat recommendation
-- Add optional local AI with deterministic fallback ranking.
-- Ground every explanation in database values and hard constraints.
+- Rank seats deterministically from the generated seat metrics and labeled price data.
+- Let users prioritize balanced value, comfort estimate, or lowest demo price, with hard price and visibility constraints.
+- Explain every recommendation using its comfort, sampled visibility, and simulated price inputs.
+- Keep any future local AI optional; it must not override hard constraints or claim real availability.
 
 ### Phase 10 — Booking system and admin dashboard
 - Add protected admin workflows and any authorized local booking flow.

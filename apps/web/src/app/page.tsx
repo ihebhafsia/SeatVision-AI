@@ -85,7 +85,7 @@ export default function Home() {
                   <Check className="h-3.5 w-3.5 text-emerald-500" /> Prices are labeled estimates for demo only
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="h-3.5 w-3.5 text-emerald-500" /> Seat viewpoint simulation planned next
+                  <Check className="h-3.5 w-3.5 text-emerald-500" /> Seat viewpoint and visibility estimates
                 </li>
               </ul>
             </CardContent>

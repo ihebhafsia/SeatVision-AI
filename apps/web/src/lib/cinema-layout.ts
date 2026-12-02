@@ -30,6 +30,20 @@ export interface SeatViewAssessment {
   };
 }
 
+export type RecommendationGoal = "balanced" | "comfort" | "price";
+
+export interface SeatRecommendation {
+  seat: CinemaSeat;
+  assessment: SeatViewAssessment;
+  score: number;
+}
+
+export interface SeatRecommendationOptions {
+  goal: RecommendationGoal;
+  maximumPrice?: number;
+  minimumVisibilityPercent: number;
+}
+
 export const SEATED_EYE_HEIGHT_METERS = 1.2;
 export const HORIZONTAL_FOV_DEGREES = 75;
 export const MAX_LOOK_YAW_DEGREES = 15;
@@ -191,4 +205,40 @@ export function assessSeatView(seat: CinemaSeat, seats: CinemaSeat[]): SeatViewA
     comfortScore: Math.round(visibility * 0.5 + viewingAngle * 0.3 + distance * 0.2),
     comfortFactors: { visibility, viewingAngle, distance },
   };
+}
+
+export function rankSeatRecommendations(
+  seats: CinemaSeat[],
+  options: SeatRecommendationOptions,
+): SeatRecommendation[] {
+  const eligible = seats
+    .filter((seat) => options.maximumPrice === undefined || seat.simulatedPrice <= options.maximumPrice)
+    .map((seat) => ({ seat, assessment: assessSeatView(seat, seats) }))
+    .filter(({ assessment }) => assessment.visibleScreenPercent >= options.minimumVisibilityPercent);
+
+  if (eligible.length === 0) return [];
+
+  const minimumPrice = Math.min(...eligible.map(({ seat }) => seat.simulatedPrice));
+  const maximumPrice = Math.max(...eligible.map(({ seat }) => seat.simulatedPrice));
+
+  return eligible
+    .map(({ seat, assessment }) => {
+      const priceScore = maximumPrice === minimumPrice
+        ? 100
+        : ((maximumPrice - seat.simulatedPrice) / (maximumPrice - minimumPrice)) * 100;
+      const score = options.goal === "comfort"
+        ? assessment.comfortScore
+        : options.goal === "price"
+          ? priceScore
+          : assessment.comfortScore * 0.7 + priceScore * 0.3;
+
+      return { seat, assessment, score: Math.round(score) };
+    })
+    .sort((left, right) =>
+      right.score - left.score ||
+      right.assessment.comfortScore - left.assessment.comfortScore ||
+      left.seat.simulatedPrice - right.seat.simulatedPrice ||
+      Math.abs(left.seat.seat - 8) - Math.abs(right.seat.seat - 8) ||
+      left.seat.id.localeCompare(right.seat.id),
+    );
 }

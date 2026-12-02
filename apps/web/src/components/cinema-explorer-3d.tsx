@@ -11,6 +11,8 @@ import {
   clampLookOffset,
   createCinemaSeats,
   getSeatViewCamera,
+  rankSeatRecommendations,
+  type RecommendationGoal,
   type CinemaSeat,
   type SeatingZone,
 } from "@/lib/cinema-layout";
@@ -125,6 +127,15 @@ interface CameraRigProps {
   pitchDegrees: number;
 }
 
+interface CinemaExplorerProps {
+  selectedSeatId?: string;
+  onSeatSelect?: (seatId: string) => void;
+}
+
+function isRecommendationGoal(value: string): value is RecommendationGoal {
+  return value === "balanced" || value === "comfort" || value === "price";
+}
+
 function CameraRig({ selectedSeat, previewing, yawDegrees, pitchDegrees }: CameraRigProps) {
   const { camera, size } = useThree();
 
@@ -150,18 +161,31 @@ function CameraRig({ selectedSeat, previewing, yawDegrees, pitchDegrees }: Camer
   return null;
 }
 
-export function CinemaExplorer3D() {
+export function CinemaExplorer3D({ selectedSeatId: controlledSeatId, onSeatSelect }: CinemaExplorerProps = {}) {
   const [resetKey, setResetKey] = useState(0);
   const [webGlAvailable, setWebGlAvailable] = useState(true);
-  const [selectedSeatId, setSelectedSeatId] = useState<string>();
+  const [internalSeatId, setInternalSeatId] = useState<string>();
   const [previewing, setPreviewing] = useState(false);
   const [yawDegrees, setYawDegrees] = useState(0);
   const [pitchDegrees, setPitchDegrees] = useState(0);
+  const [recommendationGoal, setRecommendationGoal] = useState<RecommendationGoal>("balanced");
+  const [maximumPrice, setMaximumPrice] = useState("");
+  const [minimumVisibilityPercent, setMinimumVisibilityPercent] = useState(75);
   const seats = useMemo(createCinemaSeats, []);
+  const isSeatSelectionControlled = controlledSeatId !== undefined;
+  const selectedSeatId = isSeatSelectionControlled ? controlledSeatId : internalSeatId;
   const selectedSeat = seats.find((seat) => seat.id === selectedSeatId);
   const seatAssessment = useMemo(
     () => (selectedSeat ? assessSeatView(selectedSeat, seats) : undefined),
     [seats, selectedSeat],
+  );
+  const recommendations = useMemo(
+    () => rankSeatRecommendations(seats, {
+      goal: recommendationGoal,
+      maximumPrice: maximumPrice === "" ? undefined : Number(maximumPrice),
+      minimumVisibilityPercent,
+    }).slice(0, 3),
+    [maximumPrice, minimumVisibilityPercent, recommendationGoal, seats],
   );
 
   useEffect(() => {
@@ -181,7 +205,8 @@ export function CinemaExplorer3D() {
   };
 
   const chooseSeat = (seatId: string) => {
-    setSelectedSeatId(seatId);
+    if (!isSeatSelectionControlled) setInternalSeatId(seatId);
+    onSeatSelect?.(seatId);
     setPreviewing(false);
     setYawDegrees(0);
     setPitchDegrees(0);
@@ -246,6 +271,94 @@ export function CinemaExplorer3D() {
             <RotateCcw className="mr-2 h-3.5 w-3.5" />Reset
           </Button>
         </div>
+        <section aria-labelledby="seat-recommendations-heading" className="space-y-3 rounded-lg border border-primary/20 bg-primary/5 p-3">
+          <div>
+            <h2 id="seat-recommendations-heading" className="text-sm font-semibold">Seat recommendations</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Balanced ranking weights comfort 70% and price value 30%. Availability is unknown.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label htmlFor="recommendation-goal" className="text-xs font-medium">Prioritize</label>
+              <select
+                id="recommendation-goal"
+                value={recommendationGoal}
+                onChange={(event) => {
+                  if (isRecommendationGoal(event.target.value)) {
+                    setRecommendationGoal(event.target.value);
+                  }
+                }}
+                className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs"
+              >
+                <option value="balanced">Balanced</option>
+                <option value="comfort">Comfort estimate</option>
+                <option value="price">Lowest demo price</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="recommendation-price-cap" className="text-xs font-medium">Max demo price</label>
+              <select
+                id="recommendation-price-cap"
+                value={maximumPrice}
+                onChange={(event) => setMaximumPrice(event.target.value)}
+                className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs"
+              >
+                <option value="">Any</option>
+                <option value="11">€11</option>
+                <option value="15">€15</option>
+                <option value="21">€21</option>
+              </select>
+            </div>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="recommendation-visibility" className="text-xs font-medium">Minimum clear screen sample</label>
+            <select
+              id="recommendation-visibility"
+              value={minimumVisibilityPercent}
+              onChange={(event) => setMinimumVisibilityPercent(Number(event.target.value))}
+              className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs"
+            >
+              <option value="75">75% or higher</option>
+              <option value="90">90% or higher</option>
+              <option value="100">100% sampled</option>
+            </select>
+          </div>
+          {recommendations.length > 0 ? (
+            <ol className="space-y-2">
+              {recommendations.map((recommendation, index) => (
+                <li key={recommendation.seat.id} className="rounded-md border border-border bg-background p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold">
+                      {index + 1}. {recommendation.seat.id} · {recommendation.seat.zone}
+                    </p>
+                    <span className="text-[11px] text-muted-foreground">{recommendation.score}/100</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Comfort {recommendation.assessment.comfortScore}/100 · visibility {recommendation.assessment.visibleScreenPercent}%
+                    {" · "}simulated €{recommendation.seat.simulatedPrice}
+                  </p>
+                  <Button
+                    variant={selectedSeatId === recommendation.seat.id ? "secondary" : "outline"}
+                    size="sm"
+                    className="mt-2 w-full"
+                    aria-label={`Choose recommended seat ${recommendation.seat.id}`}
+                    onClick={() => chooseSeat(recommendation.seat.id)}
+                  >
+                    {selectedSeatId === recommendation.seat.id ? "Selected seat" : "Choose seat"}
+                  </Button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p role="status" className="rounded-md border border-dashed border-border p-2 text-xs text-muted-foreground">
+              No seats meet both constraints. Relax the price cap or visibility minimum.
+            </p>
+          )}
+          <p className="text-[11px] text-muted-foreground">
+            Comfort and price modes use their named factor alone. Scores are demo heuristics; no AI service or real inventory is connected.
+          </p>
+        </section>
         <div className="space-y-3">
           <label htmlFor="seat-selection" className="block text-sm font-medium">Choose a seat</label>
           <select

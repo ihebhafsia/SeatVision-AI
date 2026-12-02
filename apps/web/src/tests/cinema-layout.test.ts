@@ -7,6 +7,7 @@ import {
   HORIZONTAL_FOV_DEGREES,
   MAX_LOOK_PITCH_DEGREES,
   MAX_LOOK_YAW_DEGREES,
+  rankSeatRecommendations,
   SEATED_EYE_HEIGHT_METERS,
 } from "@/lib/cinema-layout";
 
@@ -86,5 +87,36 @@ describe("createCinemaSeats", () => {
 
     expect(assessSeatView(selectedSeat, [selectedSeat]).visibleScreenPercent).toBe(100);
     expect(assessSeatView(selectedSeat, [selectedSeat, blockingSeat]).visibleScreenPercent).toBeLessThan(100);
+  });
+
+  it("ranks only seats that satisfy the requested price and visibility constraints", () => {
+    const seats = createCinemaSeats();
+    const lowPriceRecommendations = rankSeatRecommendations(seats, {
+      goal: "price",
+      maximumPrice: 11,
+      minimumVisibilityPercent: 75,
+    });
+
+    expect(lowPriceRecommendations.length).toBeGreaterThan(0);
+    expect(lowPriceRecommendations.every(({ seat }) => seat.simulatedPrice <= 11)).toBe(true);
+    expect(lowPriceRecommendations.every(({ assessment }) => assessment.visibleScreenPercent >= 75)).toBe(true);
+    expect(lowPriceRecommendations[0].seat.simulatedPrice).toBe(11);
+    expect(rankSeatRecommendations(seats, {
+      goal: "balanced",
+      maximumPrice: 10,
+      minimumVisibilityPercent: 75,
+    })).toHaveLength(0);
+  });
+
+  it("orders comfort recommendations by their disclosed comfort estimate", () => {
+    const recommendations = rankSeatRecommendations(createCinemaSeats(), {
+      goal: "comfort",
+      minimumVisibilityPercent: 75,
+    });
+
+    expect(recommendations[0].assessment.comfortScore).toBeGreaterThanOrEqual(
+      recommendations[1].assessment.comfortScore,
+    );
+    expect(recommendations[0].score).toBe(recommendations[0].assessment.comfortScore);
   });
 });

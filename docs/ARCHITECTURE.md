@@ -22,6 +22,13 @@
 - Phase 7 samples 35 sight lines over the screen and checks intersection with seat-back boxes in earlier rows.
 - Selected-seat estimates include clear screen sample, distance, horizontal/vertical angle, and a 0–100 demo comfort heuristic.
 - The comfort heuristic combines visibility (50%), viewing-angle estimate (30%), and distance estimate (20%); it is not an ergonomic standard or real-venue guarantee.
+- Phase 8 adds movie/screening browsing and zone-level ticket offer comparisons on `/cinema`.
+- `GET /api/v1/cinema/movies` returns the catalog; `GET /api/v1/cinema/screenings` returns paginated screenings and their per-zone price offers, with an optional `movieId` filter.
+- Offers carry currency, source, confidence, observation time, simulated/stale flags, and available/unavailable counts. Non-simulated offers older than six hours are marked stale.
+- Seeded movies, screenings, and offers are synthetic; no authorized external pricing provider or write/import endpoint is configured.
+- Phase 9 ranks eligible seats by deterministic comfort, simulated price value, or a balanced 70/30 combination.
+- Price caps and minimum sampled-visibility requirements are hard filters; results display seat ID, comfort, visibility, simulated price, and score inputs.
+- Recommendations do not infer inventory availability. Optional local AI is not configured and cannot bypass the deterministic constraints.
 
 ## API domain
 
@@ -35,6 +42,7 @@
 The API exposes:
 
 - `GET /api/v1/cinema/auditoriums/{slug}`
+- `GET /api/v1/cinema/movies`
 - `GET /api/v1/cinema/screenings`
 
 The cinema migration is additive and uses `CREATE TABLE IF NOT EXISTS` SQL. It does not drop
@@ -43,4 +51,5 @@ historical stadium tables or data.
 ## Future phases
 
 Phase 6 adds seat-camera simulation. Phase 7 adds visibility and comfort scoring. Phase 8 adds
-movie and screening data. Phase 9 adds deterministic plus optional local-AI recommendations.
+movie/screening browsing and price-status metadata. Phase 9 adds deterministic plus optional
+local-AI recommendations.

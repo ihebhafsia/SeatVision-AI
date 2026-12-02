@@ -20,8 +20,10 @@ public class CinemaSeederTests
         Assert.Equal(10, auditorium.RowCount);
         Assert.Equal(15, auditorium.SeatsPerRow);
         Assert.Equal(150, await context.CinemaSeats.CountAsync());
-        Assert.Equal(150, await context.CinemaTickets.CountAsync());
+        Assert.Equal(450, await context.CinemaTickets.CountAsync());
         Assert.Equal(3, await context.SeatingZones.CountAsync());
+        Assert.Equal(3, await context.Movies.CountAsync());
+        Assert.Equal(3, await context.MovieScreenings.CountAsync());
     }
 
     [Fact]
@@ -37,5 +39,8 @@ public class CinemaSeederTests
 
         Assert.Single(await context.CinemaAuditoriums.ToListAsync());
         Assert.Equal(150, await context.CinemaSeats.CountAsync());
+        Assert.Equal(3, await context.Movies.CountAsync());
+        Assert.Equal(3, await context.MovieScreenings.CountAsync());
+        Assert.Equal(450, await context.CinemaTickets.CountAsync());
     }
 }

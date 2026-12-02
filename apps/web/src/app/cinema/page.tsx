@@ -1,4 +1,4 @@
-import { CinemaExplorer3D } from "@/components/cinema-explorer-3d";
+import { CinemaExperience } from "@/components/cinema-experience";
 
 export default function CinemaPage() {
   return (
@@ -7,11 +7,11 @@ export default function CinemaPage() {
         <p className="text-sm font-medium text-primary">CineVision Demo · Procedural auditorium</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Explore the auditorium</h1>
         <p className="mt-3 max-w-3xl text-sm text-muted-foreground sm:text-base">
-          Preview 150 uniquely identified seats across Standard, Premium, and VIP zones.
+          Browse a movie and screening, compare clearly labeled price offers, and preview 150 uniquely identified seats across Standard, Premium, and VIP zones.
           Select a seat to preview a simulated seated view aimed toward the screen.
         </p>
       </div>
-      <CinemaExplorer3D />
+      <CinemaExperience />
     </div>
   );
 }

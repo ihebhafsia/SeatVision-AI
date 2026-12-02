@@ -8,8 +8,13 @@ public static class CinemaSeeder
 
     public static async Task SeedAsync(SeatVisionDbContext context)
     {
-        if (await context.CinemaAuditoriums.AnyAsync(a => a.Slug == "demo-auditorium"))
+        var existingAuditorium = await context.CinemaAuditoriums
+            .FirstOrDefaultAsync(auditorium => auditorium.Slug == "demo-auditorium");
+        if (existingAuditorium != null)
+        {
+            await SeedAdditionalDemoMoviesAsync(context, existingAuditorium);
             return;
+        }
 
         var auditorium = new Models.CinemaAuditorium
         {
@@ -90,6 +95,67 @@ public static class CinemaSeeder
             SourceId = SourceId,
             Confidence = Models.DataConfidence.Demo
         }));
+        await context.SaveChangesAsync();
+        await SeedAdditionalDemoMoviesAsync(context, auditorium);
+    }
+
+    private static async Task SeedAdditionalDemoMoviesAsync(
+        SeatVisionDbContext context,
+        Models.CinemaAuditorium auditorium)
+    {
+        var demoMovies = new[]
+        {
+            (Title: "The Glass Horizon (Demo)", Runtime: 112, Rating: "PG-13 (Demo)", Format: "Premium Format (Demo)", Days: 2, Hour: 19, PriceAdjustment: 3m),
+            (Title: "Midnight Metro (Demo)", Runtime: 96, Rating: "PG-13 (Demo)", Format: "Standard", Days: 3, Hour: 20, PriceAdjustment: 0m),
+        };
+        var seatingZones = await context.SeatingZones
+            .Where(zone => zone.AuditoriumId == auditorium.Id)
+            .ToDictionaryAsync(zone => zone.Id, zone => zone.SimulatedPrice);
+        var seats = await context.CinemaSeats
+            .Where(seat => seat.AuditoriumId == auditorium.Id)
+            .ToListAsync();
+
+        foreach (var demoMovie in demoMovies)
+        {
+            var exists = await context.Movies.AnyAsync(movie =>
+                movie.SourceId == SourceId && movie.Title == demoMovie.Title);
+            if (exists)
+                continue;
+
+            var movie = new Models.Movie
+            {
+                Title = demoMovie.Title,
+                RuntimeMinutes = demoMovie.Runtime,
+                Rating = demoMovie.Rating,
+                SourceId = SourceId,
+                Confidence = Models.DataConfidence.Demo
+            };
+            var screening = new Models.MovieScreening
+            {
+                MovieId = movie.Id,
+                AuditoriumId = auditorium.Id,
+                StartsAtUtc = DateTime.UtcNow.Date.AddDays(demoMovie.Days).AddHours(demoMovie.Hour),
+                Format = demoMovie.Format,
+                IsSimulated = true,
+                SourceId = SourceId,
+                Confidence = Models.DataConfidence.Demo
+            };
+
+            context.Movies.Add(movie);
+            context.MovieScreenings.Add(screening);
+            context.CinemaTickets.AddRange(seats.Select(seat => new Models.CinemaTicket
+            {
+                MovieScreeningId = screening.Id,
+                CinemaSeatId = seat.Id,
+                Price = seatingZones[seat.SeatingZoneId] + demoMovie.PriceAdjustment,
+                Currency = "EUR",
+                IsSimulated = true,
+                Availability = "Demo",
+                SourceId = SourceId,
+                Confidence = Models.DataConfidence.Demo
+            }));
+        }
+
         await context.SaveChangesAsync();
     }
 }
