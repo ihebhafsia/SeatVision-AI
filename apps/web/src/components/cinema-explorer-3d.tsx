@@ -1,11 +1,18 @@
 "use client";
 
 import { Component, type ErrorInfo, type ReactNode, useEffect, useMemo, useState } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { AlertCircle, RotateCcw } from "lucide-react";
+import { PerspectiveCamera } from "three";
+import { AlertCircle, RotateCcw, Eye, Armchair, ChevronLeft, ChevronRight, ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { createCinemaSeats, type CinemaSeat, type SeatingZone } from "@/lib/cinema-layout";
+import {
+  clampLookOffset,
+  createCinemaSeats,
+  getSeatViewCamera,
+  type CinemaSeat,
+  type SeatingZone,
+} from "@/lib/cinema-layout";
 
 const zoneColors: Record<SeatingZone, string> = {
   VIP: "#fbbf24",
@@ -34,7 +41,13 @@ class SceneErrorBoundary extends Component<{ children: ReactNode }, { hasError: 
   }
 }
 
-function Auditorium({ seats }: { seats: CinemaSeat[] }) {
+interface AuditoriumProps {
+  seats: CinemaSeat[];
+  selectedSeatId?: string;
+  onSeatSelect: (seatId: string) => void;
+}
+
+function Auditorium({ seats, selectedSeatId, onSeatSelect }: AuditoriumProps) {
   return (
     <>
       <color attach="background" args={["#090b18"]} />
@@ -70,10 +83,29 @@ function Auditorium({ seats }: { seats: CinemaSeat[] }) {
         <meshBasicMaterial color="#e0e7ff" />
       </mesh>
       {seats.map((seat) => (
-        <group key={seat.id} name={seat.id} position={[seat.x, seat.y, seat.z]}>
+        <group
+          key={seat.id}
+          name={seat.id}
+          position={[seat.x, seat.y, seat.z]}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSeatSelect(seat.id);
+          }}
+          onPointerOver={() => {
+            document.body.style.cursor = "pointer";
+          }}
+          onPointerOut={() => {
+            document.body.style.cursor = "";
+          }}
+        >
           <mesh castShadow>
             <boxGeometry args={[0.58, 0.14, 0.58]} />
-            <meshStandardMaterial color={zoneColors[seat.zone]} roughness={0.52} />
+            <meshStandardMaterial
+              color={zoneColors[seat.zone]}
+              roughness={0.52}
+              emissive={selectedSeatId === seat.id ? "#ffffff" : "#000000"}
+              emissiveIntensity={selectedSeatId === seat.id ? 0.65 : 0}
+            />
           </mesh>
           <mesh position={[0, 0.43, 0.22]} castShadow>
             <boxGeometry args={[0.58, 0.78, 0.13]} />
@@ -85,10 +117,47 @@ function Auditorium({ seats }: { seats: CinemaSeat[] }) {
   );
 }
 
+interface CameraRigProps {
+  selectedSeat?: CinemaSeat;
+  previewing: boolean;
+  yawDegrees: number;
+  pitchDegrees: number;
+}
+
+function CameraRig({ selectedSeat, previewing, yawDegrees, pitchDegrees }: CameraRigProps) {
+  const { camera, size } = useThree();
+
+  if (!(camera instanceof PerspectiveCamera)) {
+    throw new Error("Cinema camera simulation requires a perspective camera");
+  }
+
+  useEffect(() => {
+    camera.up.set(0, 1, 0);
+    if (previewing && selectedSeat) {
+      const view = getSeatViewCamera(selectedSeat, size.width / size.height, yawDegrees, pitchDegrees);
+      camera.position.set(...view.position);
+      camera.fov = view.verticalFov;
+      camera.lookAt(...view.target);
+    } else {
+      camera.position.set(0, 8, 21);
+      camera.fov = 48;
+      camera.lookAt(0, 3.5, -4);
+    }
+    camera.updateProjectionMatrix();
+  }, [camera, pitchDegrees, previewing, selectedSeat, size.height, size.width, yawDegrees]);
+
+  return null;
+}
+
 export function CinemaExplorer3D() {
   const [resetKey, setResetKey] = useState(0);
   const [webGlAvailable, setWebGlAvailable] = useState(true);
+  const [selectedSeatId, setSelectedSeatId] = useState<string>();
+  const [previewing, setPreviewing] = useState(false);
+  const [yawDegrees, setYawDegrees] = useState(0);
+  const [pitchDegrees, setPitchDegrees] = useState(0);
   const seats = useMemo(createCinemaSeats, []);
+  const selectedSeat = seats.find((seat) => seat.id === selectedSeatId);
 
   useEffect(() => {
     const canvas = document.createElement("canvas");
@@ -100,6 +169,18 @@ export function CinemaExplorer3D() {
   }, []);
 
   const count = (zone: SeatingZone) => seats.filter((seat) => seat.zone === zone).length;
+  const updateLook = (yaw: number, pitch: number) => {
+    const next = clampLookOffset(yaw, pitch);
+    setYawDegrees(next.yawDegrees);
+    setPitchDegrees(next.pitchDegrees);
+  };
+
+  const chooseSeat = (seatId: string) => {
+    setSelectedSeatId(seatId);
+    setPreviewing(false);
+    setYawDegrees(0);
+    setPitchDegrees(0);
+  };
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -113,8 +194,21 @@ export function CinemaExplorer3D() {
               camera={{ position: [0, 8, 21], fov: 48, near: 0.1, far: 100 }}
               aria-label="Interactive procedural 3D cinema auditorium"
             >
-              <Auditorium seats={seats} />
-              <OrbitControls makeDefault enableDamping dampingFactor={0.08} minDistance={7} maxDistance={34} />
+              <CameraRig
+                selectedSeat={selectedSeat}
+                previewing={previewing}
+                yawDegrees={yawDegrees}
+                pitchDegrees={pitchDegrees}
+              />
+              <Auditorium seats={seats} selectedSeatId={selectedSeatId} onSeatSelect={chooseSeat} />
+              <OrbitControls
+                makeDefault
+                enabled={!previewing}
+                enableDamping
+                dampingFactor={0.08}
+                minDistance={7}
+                maxDistance={34}
+              />
             </Canvas>
           </SceneErrorBoundary>
         ) : (
@@ -134,9 +228,82 @@ export function CinemaExplorer3D() {
             <p className="font-semibold">CineVision Demo Auditorium</p>
             <p className="mt-1 text-xs text-muted-foreground">Drag to look around · scroll or pinch to zoom</p>
           </div>
-          <Button variant="outline" size="sm" aria-label="Reset camera" onClick={() => setResetKey((key) => key + 1)}>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label="Reset camera"
+            onClick={() => {
+              setYawDegrees(0);
+              setPitchDegrees(0);
+              setResetKey((key) => key + 1);
+            }}
+          >
             <RotateCcw className="mr-2 h-3.5 w-3.5" />Reset
           </Button>
+        </div>
+        <div className="space-y-3">
+          <label htmlFor="seat-selection" className="block text-sm font-medium">Choose a seat</label>
+          <select
+            id="seat-selection"
+            aria-label="Choose a seat"
+            value={selectedSeatId ?? ""}
+            onChange={(event) => chooseSeat(event.target.value)}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          >
+            <option value="">Select a seat ID</option>
+            {seats.map((seat) => (
+              <option key={seat.id} value={seat.id}>
+                {seat.id} · {seat.zone} · simulated €{seat.simulatedPrice}
+              </option>
+            ))}
+          </select>
+          {selectedSeat && (
+            <div className="rounded-lg border border-border p-3 text-sm">
+              <p className="font-semibold">{selectedSeat.id} · {selectedSeat.zone}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Simulated demo price: €{selectedSeat.simulatedPrice}. Seat position is generated, not venue-verified.
+              </p>
+            </div>
+          )}
+          {!previewing ? (
+            <Button className="w-full" disabled={!selectedSeat} onClick={() => setPreviewing(true)}>
+              <Eye className="mr-2 h-4 w-4" />Preview from this seat
+            </Button>
+          ) : (
+            <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <Armchair className="h-4 w-4 text-primary" />
+                Simulated seated view · {selectedSeat?.id}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Seated eye height 1.2 m · 75° horizontal field of view · approximate screen direction.
+              </p>
+              <div className="grid grid-cols-3 gap-2" aria-label="Limited look-around controls">
+                <span />
+                <Button variant="outline" size="sm" aria-label="Look up" onClick={() => updateLook(yawDegrees, pitchDegrees + 2)}>
+                  <ChevronUp className="h-4 w-4" />
+                </Button>
+                <span />
+                <Button variant="outline" size="sm" aria-label="Look left" onClick={() => updateLook(yawDegrees - 3, pitchDegrees)}>
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button variant="outline" size="sm" aria-label="Look forward" onClick={() => updateLook(0, 0)}>
+                  <Eye className="h-4 w-4" />
+                </Button>
+                <Button variant="outline" size="sm" aria-label="Look right" onClick={() => updateLook(yawDegrees + 3, pitchDegrees)}>
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+                <span />
+                <Button variant="outline" size="sm" aria-label="Look down" onClick={() => updateLook(yawDegrees, pitchDegrees - 2)}>
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+                <span />
+              </div>
+              <Button variant="secondary" className="w-full" onClick={() => setPreviewing(false)}>
+                Return to auditorium
+              </Button>
+            </div>
+          )}
         </div>
         {(["VIP", "Premium", "Standard"] as SeatingZone[]).map((zone) => (
           <div key={zone} className="flex items-center justify-between rounded-lg border border-border p-3">

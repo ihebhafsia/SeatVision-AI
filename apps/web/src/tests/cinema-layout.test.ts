@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createCinemaSeats } from "@/lib/cinema-layout";
+import {
+  clampLookOffset,
+  createCinemaSeats,
+  getSeatViewCamera,
+  HORIZONTAL_FOV_DEGREES,
+  MAX_LOOK_PITCH_DEGREES,
+  MAX_LOOK_YAW_DEGREES,
+  SEATED_EYE_HEIGHT_METERS,
+} from "@/lib/cinema-layout";
 
 describe("createCinemaSeats", () => {
   it("creates 150 unique seat IDs in the expected zones", () => {
@@ -18,5 +26,30 @@ describe("createCinemaSeats", () => {
     const row = seats.filter((seat) => seat.row === 1);
     expect(row[5].x - row[4].x).toBeGreaterThan(row[4].x - row[3].x);
     expect(new Set(seats.map((seat) => seat.simulatedPrice))).toEqual(new Set([11, 15, 21]));
+  });
+
+  it("aims a seated camera at the screen with a 75-degree horizontal field of view", () => {
+    const seat = createCinemaSeats()[0];
+    const camera = getSeatViewCamera(seat, 16 / 9);
+    const horizontalFov = (2 * Math.atan(Math.tan((camera.verticalFov * Math.PI) / 360) * (16 / 9)) * 180) / Math.PI;
+
+    expect(camera.position[1]).toBeCloseTo(seat.y + SEATED_EYE_HEIGHT_METERS);
+    expect(camera.target[2]).toBeLessThan(camera.position[2]);
+    expect(horizontalFov).toBeCloseTo(HORIZONTAL_FOV_DEGREES);
+  });
+
+  it("limits look-around to a small yaw and pitch range", () => {
+    expect(clampLookOffset(90, -90)).toEqual({
+      yawDegrees: MAX_LOOK_YAW_DEGREES,
+      pitchDegrees: -MAX_LOOK_PITCH_DEGREES,
+    });
+  });
+
+  it("applies rightward yaw in the direction indicated by the controls", () => {
+    const seat = createCinemaSeats()[0];
+    const forward = getSeatViewCamera(seat, 16 / 9);
+    const right = getSeatViewCamera(seat, 16 / 9, 3);
+
+    expect(right.target[0]).toBeGreaterThan(forward.target[0]);
   });
 });

@@ -18,7 +18,9 @@ pnpm build:web
 pnpm test:web
 ```
 
-The cinema preview is available at `http://localhost:3001/cinema`.
+The cinema preview is available at `http://localhost:3001/cinema`. Choose a seat by clicking it
+in the model or using the selector, then choose **Preview from this seat** for the simulated
+screen-facing view. Look-around is intentionally limited.
 
 Docker stack:
 
@@ -34,7 +36,7 @@ docker compose up -d
 ## Active pages
 
 - `/` — CineVision landing page
-- `/cinema` — procedural 3D auditorium
+- `/cinema` — procedural auditorium, seat selection, and simulated camera preview
 
 Planned pages include movies, screenings, seat preview, comparison, recommendations,
 booking, and administration.

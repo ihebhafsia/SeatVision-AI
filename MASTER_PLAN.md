@@ -23,9 +23,11 @@ as audit records and must not be rewritten to erase prior implementation history
 - Use unique IDs A-01 through J-15 and explicitly label geometry and prices as simulated.
 
 ### Phase 6 — Interactive seat selection and camera simulation
-- Map a selected seat to a camera position and aim the screen.
-- Use seated eye height and 75-degree horizontal field of view.
-- Add limited look-around and an honest section/seat fallback.
+- Map a selected seat to a camera position and aim toward the screen.
+- Use 1.2 m seated eye height and 75-degree horizontal field of view.
+- Add limited look-around and an honest seat-level simulation label.
+- Provide both direct 3D seat picking and an accessible seat selector.
+- Handle missing seat geometry without implying venue-verified positions.
 
 ### Phase 7 — Screen visibility and comfort scoring
 - Add ray-casting or modeled coverage, angle, distance, elevation, and comfort scores.

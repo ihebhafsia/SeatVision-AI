@@ -8,7 +8,7 @@ export default function CinemaPage() {
         <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Explore the auditorium</h1>
         <p className="mt-3 max-w-3xl text-sm text-muted-foreground sm:text-base">
           Preview 150 uniquely identified seats across Standard, Premium, and VIP zones.
-          Seat selection and screen viewpoint simulation are the next cinema phase.
+          Select a seat to preview a simulated seated view aimed toward the screen.
         </p>
       </div>
       <CinemaExplorer3D />

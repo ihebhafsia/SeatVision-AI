@@ -15,6 +15,10 @@
 - Seat layout helper generates 150 stable IDs: A-01–A-15 through J-01–J-15.
 - VIP: rows A–B, Premium: rows C–F, Standard: rows G–J.
 - Simulated prices: VIP EUR 21, Premium EUR 15, Standard EUR 11.
+- Seat selection works by clicking a generated seat or choosing an ID from the accessible selector.
+- The Phase 6 camera uses a 1.2 m seated-eye offset and targets the simulated screen.
+- A 75-degree horizontal FOV is converted to the perspective camera's vertical FOV using viewport aspect.
+- Look-around controls clamp yaw to ±15 degrees and pitch to ±8 degrees; the simulated preview is not a real venue view.
 
 ## API domain
 
