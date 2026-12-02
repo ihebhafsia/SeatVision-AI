@@ -17,10 +17,58 @@ export interface SeatViewCamera {
   verticalFov: number;
 }
 
+export interface SeatViewAssessment {
+  visibleScreenPercent: number;
+  distanceMeters: number;
+  horizontalAngleDegrees: number;
+  verticalAngleDegrees: number;
+  comfortScore: number;
+  comfortFactors: {
+    visibility: number;
+    viewingAngle: number;
+    distance: number;
+  };
+}
+
 export const SEATED_EYE_HEIGHT_METERS = 1.2;
 export const HORIZONTAL_FOV_DEGREES = 75;
 export const MAX_LOOK_YAW_DEGREES = 15;
 export const MAX_LOOK_PITCH_DEGREES = 8;
+const SCREEN = { x: 0, y: 4.35, z: -7.08, width: 11.8, height: 6.65 };
+const SCREEN_SAMPLE_COLUMNS = 7;
+const SCREEN_SAMPLE_ROWS = 5;
+
+function isSegmentBlockedBySeatBack(
+  origin: readonly number[],
+  target: readonly number[],
+  seat: CinemaSeat,
+): boolean {
+  const boxMin = [seat.x - 0.29, seat.y + 0.04, seat.z + 0.155];
+  const boxMax = [seat.x + 0.29, seat.y + 0.82, seat.z + 0.285];
+  let tMin = 0;
+  let tMax = 1;
+
+  for (let axis = 0; axis < 3; axis += 1) {
+    const direction = target[axis] - origin[axis];
+    if (Math.abs(direction) < 1e-8) {
+      if (origin[axis] < boxMin[axis] || origin[axis] > boxMax[axis]) return false;
+      continue;
+    }
+
+    let near = (boxMin[axis] - origin[axis]) / direction;
+    let far = (boxMax[axis] - origin[axis]) / direction;
+    if (near > far) [near, far] = [far, near];
+    tMin = Math.max(tMin, near);
+    tMax = Math.min(tMax, far);
+    if (tMin > tMax) return false;
+  }
+
+  return tMax >= 0 && tMin <= 1;
+}
+
+function clampScore(score: number): number {
+  return Math.max(0, Math.min(100, score));
+}
 
 export function createCinemaSeats(): CinemaSeat[] {
   return Array.from({ length: 10 }, (_, rowIndex) => {
@@ -60,7 +108,7 @@ export function getSeatViewCamera(
 ): SeatViewCamera {
   const aspect = Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : 1;
   const eye = [seat.x, seat.y + SEATED_EYE_HEIGHT_METERS, seat.z] as const;
-  const targetScreen = [0, 4.35, -7.08] as const;
+  const targetScreen = [SCREEN.x, SCREEN.y, SCREEN.z] as const;
   const baseDirection = [
     targetScreen[0] - eye[0],
     targetScreen[1] - eye[1],
@@ -98,5 +146,49 @@ export function getSeatViewCamera(
       eye[2] + (direction[2] / directionLength) * distance,
     ],
     verticalFov,
+  };
+}
+
+export function assessSeatView(seat: CinemaSeat, seats: CinemaSeat[]): SeatViewAssessment {
+  const eye = [seat.x, seat.y + SEATED_EYE_HEIGHT_METERS, seat.z];
+  const screenLeft = SCREEN.x - SCREEN.width / 2;
+  const screenTop = SCREEN.y + SCREEN.height / 2;
+  const obstacles = seats.filter((other) => other.row < seat.row);
+  let visibleSamples = 0;
+  const totalSamples = SCREEN_SAMPLE_COLUMNS * SCREEN_SAMPLE_ROWS;
+
+  for (let row = 0; row < SCREEN_SAMPLE_ROWS; row += 1) {
+    for (let column = 0; column < SCREEN_SAMPLE_COLUMNS; column += 1) {
+      const target = [
+        screenLeft + ((column + 0.5) / SCREEN_SAMPLE_COLUMNS) * SCREEN.width,
+        screenTop - ((row + 0.5) / SCREEN_SAMPLE_ROWS) * SCREEN.height,
+        SCREEN.z,
+      ];
+      const blocked = obstacles.some((obstacle) => isSegmentBlockedBySeatBack(eye, target, obstacle));
+      if (!blocked) visibleSamples += 1;
+    }
+  }
+
+  const horizontalDistance = Math.hypot(SCREEN.x - eye[0], SCREEN.z - eye[2]);
+  const distanceMeters = Math.hypot(horizontalDistance, SCREEN.y - eye[1]);
+  const horizontalAngleDegrees =
+    (Math.atan2(Math.abs(SCREEN.x - eye[0]), Math.abs(eye[2] - SCREEN.z)) * 180) / Math.PI;
+  const verticalAngleDegrees =
+    (Math.atan2(SCREEN.y - eye[1], horizontalDistance) * 180) / Math.PI;
+  const visibility = Math.round((visibleSamples / totalSamples) * 100);
+  const viewingAngle = clampScore(
+    (clampScore(100 - (horizontalAngleDegrees / 45) * 100) +
+      clampScore(100 - (Math.abs(verticalAngleDegrees) / 35) * 100)) /
+      2,
+  );
+  const distance = clampScore(100 - Math.abs(distanceMeters - 12) * 8);
+
+  return {
+    visibleScreenPercent: visibility,
+    distanceMeters,
+    horizontalAngleDegrees,
+    verticalAngleDegrees,
+    comfortScore: Math.round(visibility * 0.5 + viewingAngle * 0.3 + distance * 0.2),
+    comfortFactors: { visibility, viewingAngle, distance },
   };
 }

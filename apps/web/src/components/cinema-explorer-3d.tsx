@@ -7,6 +7,7 @@ import { PerspectiveCamera } from "three";
 import { AlertCircle, RotateCcw, Eye, Armchair, ChevronLeft, ChevronRight, ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  assessSeatView,
   clampLookOffset,
   createCinemaSeats,
   getSeatViewCamera,
@@ -158,6 +159,10 @@ export function CinemaExplorer3D() {
   const [pitchDegrees, setPitchDegrees] = useState(0);
   const seats = useMemo(createCinemaSeats, []);
   const selectedSeat = seats.find((seat) => seat.id === selectedSeatId);
+  const seatAssessment = useMemo(
+    () => (selectedSeat ? assessSeatView(selectedSeat, seats) : undefined),
+    [seats, selectedSeat],
+  );
 
   useEffect(() => {
     const canvas = document.createElement("canvas");
@@ -264,6 +269,52 @@ export function CinemaExplorer3D() {
                 Simulated demo price: €{selectedSeat.simulatedPrice}. Seat position is generated, not venue-verified.
               </p>
             </div>
+          )}
+          {selectedSeat && seatAssessment && (
+            <section aria-labelledby="seat-assessment-heading" className="space-y-3 rounded-lg border border-border p-3">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="seat-assessment-heading" className="text-sm font-semibold">Estimated seat experience</h2>
+                <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                  Comfort {seatAssessment.comfortScore}/100
+                </span>
+              </div>
+              <dl className="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <dt className="text-muted-foreground">Clear screen sample</dt>
+                  <dd className="mt-1 font-medium">{seatAssessment.visibleScreenPercent}%</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Screen distance</dt>
+                  <dd className="mt-1 font-medium">{seatAssessment.distanceMeters.toFixed(1)} m</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Horizontal angle</dt>
+                  <dd className="mt-1 font-medium">{seatAssessment.horizontalAngleDegrees.toFixed(1)}°</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Vertical angle</dt>
+                  <dd className="mt-1 font-medium">{seatAssessment.verticalAngleDegrees.toFixed(1)}°</dd>
+                </div>
+              </dl>
+              <dl className="grid grid-cols-3 gap-2 border-t border-border pt-3 text-center text-[11px]">
+                <div>
+                  <dt className="text-muted-foreground">Visibility input</dt>
+                  <dd className="mt-1 font-medium">{seatAssessment.comfortFactors.visibility}/100</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Angle input</dt>
+                  <dd className="mt-1 font-medium">{seatAssessment.comfortFactors.viewingAngle}/100</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Distance input</dt>
+                  <dd className="mt-1 font-medium">{seatAssessment.comfortFactors.distance}/100</dd>
+                </div>
+              </dl>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Demo heuristic weighted by visibility (50%), viewing angle (30%), and distance (20%).
+                It is not a real-venue visibility guarantee or an ergonomic standard.
+              </p>
+            </section>
           )}
           {!previewing ? (
             <Button className="w-full" disabled={!selectedSeat} onClick={() => setPreviewing(true)}>

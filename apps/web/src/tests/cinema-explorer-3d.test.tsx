@@ -28,6 +28,9 @@ describe("CinemaExplorer3D", () => {
       target: { value: "F-08" },
     });
     expect(screen.getByText(/F-08 · Standard/i, { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /estimated seat experience/i })).toBeInTheDocument();
+    expect(screen.getByText(/clear screen sample/i)).toBeInTheDocument();
+    expect(screen.getByText(/demo heuristic/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /preview from this seat/i }));
     expect(screen.getByText(/simulated seated view · F-08/i)).toBeInTheDocument();

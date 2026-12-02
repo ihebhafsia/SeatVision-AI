@@ -19,6 +19,9 @@
 - The Phase 6 camera uses a 1.2 m seated-eye offset and targets the simulated screen.
 - A 75-degree horizontal FOV is converted to the perspective camera's vertical FOV using viewport aspect.
 - Look-around controls clamp yaw to ±15 degrees and pitch to ±8 degrees; the simulated preview is not a real venue view.
+- Phase 7 samples 35 sight lines over the screen and checks intersection with seat-back boxes in earlier rows.
+- Selected-seat estimates include clear screen sample, distance, horizontal/vertical angle, and a 0–100 demo comfort heuristic.
+- The comfort heuristic combines visibility (50%), viewing-angle estimate (30%), and distance estimate (20%); it is not an ergonomic standard or real-venue guarantee.
 
 ## API domain
 

@@ -30,8 +30,10 @@ as audit records and must not be rewritten to erase prior implementation history
 - Handle missing seat geometry without implying venue-verified positions.
 
 ### Phase 7 — Screen visibility and comfort scoring
-- Add ray-casting or modeled coverage, angle, distance, elevation, and comfort scores.
-- Report uncertainty and never present estimates as guaranteed visibility.
+- Estimate visible screen coverage by sampling screen sight lines and checking seat-back obstruction.
+- Report screen distance and horizontal/vertical viewing angles for the selected seat.
+- Compute an explainable demo comfort score from sampled visibility, viewing angles, and distance.
+- Clearly disclose that results use generated geometry and are not venue-verified or ergonomic guarantees.
 
 ### Phase 8 — Movies, screenings and smart pricing
 - Add movie/screening browsing and authorized price imports.

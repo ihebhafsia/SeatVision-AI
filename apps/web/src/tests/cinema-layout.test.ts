@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  assessSeatView,
   clampLookOffset,
   createCinemaSeats,
   getSeatViewCamera,
@@ -51,5 +52,39 @@ describe("createCinemaSeats", () => {
     const right = getSeatViewCamera(seat, 16 / 9, 3);
 
     expect(right.target[0]).toBeGreaterThan(forward.target[0]);
+  });
+
+  it("reports clear sampled sight lines and bounded, explainable comfort factors", () => {
+    const seats = createCinemaSeats();
+    const assessment = assessSeatView(seats[0], seats);
+
+    expect(assessment.visibleScreenPercent).toBe(100);
+    expect(assessment.distanceMeters).toBeGreaterThan(0);
+    expect(assessment.comfortScore).toBeGreaterThanOrEqual(0);
+    expect(assessment.comfortScore).toBeLessThanOrEqual(100);
+    expect(Object.values(assessment.comfortFactors).every((factor) => factor >= 0 && factor <= 100)).toBe(true);
+  });
+
+  it("lowers the sampled visibility estimate when a seat back intersects screen sight lines", () => {
+    const selectedSeat = {
+      id: "B-08",
+      row: 2,
+      seat: 8,
+      x: 0,
+      y: 0.45,
+      z: 8,
+      zone: "VIP" as const,
+      simulatedPrice: 21,
+    };
+    const blockingSeat = {
+      ...selectedSeat,
+      id: "A-08",
+      row: 1,
+      y: 1.9,
+      z: 5,
+    };
+
+    expect(assessSeatView(selectedSeat, [selectedSeat]).visibleScreenPercent).toBe(100);
+    expect(assessSeatView(selectedSeat, [selectedSeat, blockingSeat]).visibleScreenPercent).toBeLessThan(100);
   });
 });
