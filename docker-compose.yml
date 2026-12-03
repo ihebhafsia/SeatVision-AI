@@ -49,6 +49,8 @@ services:
     environment:
       NODE_ENV: production
       API_INTERNAL_URL: http://api:8080
+      TMDB_API_READ_ACCESS_TOKEN: ${TMDB_API_READ_ACCESS_TOKEN:-}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
     depends_on:
       - api
     networks:

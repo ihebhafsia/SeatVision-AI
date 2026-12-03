@@ -25,7 +25,7 @@ as audit records and must not be rewritten to erase prior implementation history
 ### Phase 6 — Interactive seat selection and camera simulation
 - Map a selected seat to a camera position and aim toward the screen.
 - Use 1.2 m seated eye height and 75-degree horizontal field of view.
-- Add limited look-around and an honest seat-level simulation label.
+- Keep the selected-seat camera fixed with no orbit or look controls, and show an honest seat-level simulation label.
 - Provide both direct 3D seat picking and an accessible seat selector.
 - Handle missing seat geometry without implying venue-verified positions.
 
@@ -36,9 +36,14 @@ as audit records and must not be rewritten to erase prior implementation history
 - Clearly disclose that results use generated geometry and are not venue-verified or ergonomic guarantees.
 
 ### Phase 8 — Movies, screenings and smart pricing
-- Browse movies and screenings from the cinema API, including screening details and provenance.
+- Browse films from TMDB (now playing, popular, upcoming, search, genres, and movie details) through a server-side cached proxy.
+- Retrieve official trailers from TMDB and play them with YouTube's official IFrame Player API; provide a no-trailer/error fallback and required attribution.
+- Keep catalogue, embedded trailer, and simulated showtime selection on `/cinema`; continue to a separate `/cinema/auditorium` seat-selection and fixed-view page.
+- Carry the selected movie and screening into the auditorium and display the movie backdrop on the cinema screen, falling back to its poster.
+- Continue to clearly labeled demo cinemas, showtimes, and zone prices until an authorized screening/pricing source is available.
+- Browse screenings from the cinema API, including screening details and provenance.
 - Compare zone-level offers with currency, source, observation time, and availability counts.
-- Label simulated, stale (older than six hours), and unavailable offers clearly.
+- Label simulated, stale (older than six hours), and unavailable inventory clearly.
 - Enable imports only through an explicitly authorized source and protected workflow; do not scrape or expose an unauthenticated write endpoint.
 
 ### Phase 9 — AI seat recommendation
@@ -48,6 +53,7 @@ as audit records and must not be rewritten to erase prior implementation history
 - Keep any future local AI optional; it must not override hard constraints or claim real availability.
 
 ### Phase 10 — Booking system and admin dashboard
+- Build real reservations only after a cinema, showtime, seat-inventory, and payment provider is authorized; the current UI demo does not reserve seats or take payment.
 - Add protected admin workflows and any authorized local booking flow.
 - Implement audit records, validation, and safe imports.
 

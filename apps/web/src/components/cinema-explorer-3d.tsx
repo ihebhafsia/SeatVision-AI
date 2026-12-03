@@ -1,14 +1,12 @@
 "use client";
 
-import { Component, type ErrorInfo, type ReactNode, useEffect, useMemo, useState } from "react";
+import { Component, Fragment, type ErrorInfo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import { PerspectiveCamera } from "three";
-import { AlertCircle, RotateCcw, Eye, Armchair, ChevronLeft, ChevronRight, ChevronUp, ChevronDown } from "lucide-react";
+import { PerspectiveCamera, SRGBColorSpace, TextureLoader, type Texture } from "three";
+import { AlertCircle, Armchair } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   assessSeatView,
-  clampLookOffset,
   createCinemaSeats,
   getSeatViewCamera,
   rankSeatRecommendations,
@@ -48,9 +46,57 @@ interface AuditoriumProps {
   seats: CinemaSeat[];
   selectedSeatId?: string;
   onSeatSelect: (seatId: string) => void;
+  screenImageUrl?: string;
 }
 
-function Auditorium({ seats, selectedSeatId, onSeatSelect }: AuditoriumProps) {
+function CinemaScreenArtwork({ imageUrl }: { imageUrl?: string }) {
+  const [texture, setTexture] = useState<Texture>();
+  const textureRef = useRef<Texture>();
+
+  useEffect(() => {
+    if (!imageUrl) {
+      setTexture(undefined);
+      return;
+    }
+
+    let active = true;
+    new TextureLoader().load(
+      imageUrl,
+      (loadedTexture) => {
+        loadedTexture.colorSpace = SRGBColorSpace;
+        if (!active) {
+          loadedTexture.dispose();
+          return;
+        }
+        textureRef.current?.dispose();
+        textureRef.current = loadedTexture;
+        setTexture(loadedTexture);
+      },
+      undefined,
+      () => {
+        if (!active) return;
+        textureRef.current?.dispose();
+        textureRef.current = undefined;
+        setTexture(undefined);
+      },
+    );
+
+    return () => {
+      active = false;
+      textureRef.current?.dispose();
+      textureRef.current = undefined;
+    };
+  }, [imageUrl]);
+
+  return (
+    <mesh position={[0, 4.35, -7.08]}>
+      <planeGeometry args={[11.8, 6.65]} />
+      <meshBasicMaterial map={texture} color={texture ? "#ffffff" : "#e0e7ff"} />
+    </mesh>
+  );
+}
+
+function Auditorium({ seats, selectedSeatId, onSeatSelect, screenImageUrl }: AuditoriumProps) {
   return (
     <>
       <color attach="background" args={["#090b18"]} />
@@ -81,10 +127,7 @@ function Auditorium({ seats, selectedSeatId, onSeatSelect }: AuditoriumProps) {
         <boxGeometry args={[13, 7.3, 0.3]} />
         <meshStandardMaterial color="#05060c" />
       </mesh>
-      <mesh position={[0, 4.35, -7.08]}>
-        <planeGeometry args={[11.8, 6.65]} />
-        <meshBasicMaterial color="#e0e7ff" />
-      </mesh>
+      <CinemaScreenArtwork imageUrl={screenImageUrl} />
       {seats.map((seat) => (
         <group
           key={seat.id}
@@ -120,23 +163,108 @@ function Auditorium({ seats, selectedSeatId, onSeatSelect }: AuditoriumProps) {
   );
 }
 
+function SeatMap({
+  seats,
+  selectedSeatId,
+  onSeatSelect,
+  bookingEnabled,
+}: AuditoriumProps & { bookingEnabled: boolean }) {
+  const rows = Array.from({ length: 10 }, (_, index) => String.fromCharCode(65 + index));
+
+  return (
+    <div className="flex min-h-[480px] flex-col items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[radial-gradient(ellipse_at_50%_0%,rgba(124,58,237,0.2),transparent_48%),#0b0c16] p-4 sm:min-h-[620px] sm:p-8">
+      <div className="mb-7 w-full max-w-3xl text-center">
+        <div className="mx-auto h-8 w-4/5 rounded-[50%] border-t-2 border-violet-300/70" />
+        <span className="-mt-2 inline-flex rounded-full border border-white/10 bg-black/30 px-4 py-1 text-[10px] font-semibold uppercase tracking-[0.3em] text-slate-300">
+          Screen · front of auditorium
+        </span>
+      </div>
+
+      <div className="w-full overflow-x-auto pb-2">
+        <div className="mx-auto min-w-[560px] max-w-3xl space-y-2 rounded-2xl border border-white/10 bg-black/20 p-4 sm:p-5">
+          {rows.map((row) => {
+            const rowSeats = seats.filter((seat) => seat.id.startsWith(`${row}-`));
+            return (
+              <div
+                key={row}
+                aria-label={`Row ${row}`}
+                className="grid grid-cols-[1.25rem_repeat(7,minmax(1.35rem,1fr))_1rem_repeat(8,minmax(1.35rem,1fr))] items-center gap-1.5"
+              >
+                <span className="text-center text-[10px] font-medium text-slate-500">{row}</span>
+                {rowSeats.map((seat, index) => {
+                  const selected = seat.id === selectedSeatId;
+                  return (
+                    <Fragment key={seat.id}>
+                      {index === 7 && <span aria-hidden="true" />}
+                      <button
+                        type="button"
+                        aria-label={`Select seat ${seat.id} (${seat.zone}, simulated €${seat.simulatedPrice}; availability unknown)`}
+                        aria-pressed={selected}
+                        title={`${seat.id} · ${seat.zone} · availability unknown`}
+                        onClick={() => onSeatSelect(seat.id)}
+                        disabled={!bookingEnabled}
+                        className={`aspect-square min-h-5 rounded-[5px] border transition hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                          selected
+                            ? "border-lime-100 text-slate-950 shadow-[0_0_16px_rgba(217,255,79,0.6)]"
+                            : "border-white/30 hover:border-white"
+                        } disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100`}
+                        style={{
+                          backgroundColor: selected ? "#d9ff4f" : zoneColors[seat.zone],
+                          opacity: !bookingEnabled ? 0.3 : selected ? 1 : 0.78,
+                        }}
+                      />
+                    </Fragment>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] text-slate-300">
+        {(["VIP", "Premium", "Standard"] as SeatingZone[]).map((zone) => (
+          <span key={zone} className="inline-flex items-center gap-2">
+            <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: zoneColors[zone] }} />
+            {zone}
+          </span>
+        ))}
+        <span className="inline-flex items-center gap-2">
+          <span className="h-3 w-3 rounded-sm bg-lime-300" />
+          Your selected seat
+        </span>
+      </div>
+      <p className="mt-4 max-w-xl text-center text-[11px] leading-relaxed text-amber-100/70">
+        Generated seat layout for preview only. Seat availability is unknown; selecting a seat does not reserve it.
+      </p>
+      {!bookingEnabled && (
+        <p role="status" className="mt-2 text-center text-xs text-violet-200">
+          Select a movie and demo showtime above to enable seat selection.
+        </p>
+      )}
+    </div>
+  );
+}
+
 interface CameraRigProps {
   selectedSeat?: CinemaSeat;
-  previewing: boolean;
-  yawDegrees: number;
-  pitchDegrees: number;
 }
 
 interface CinemaExplorerProps {
   selectedSeatId?: string;
   onSeatSelect?: (seatId: string) => void;
+  bookingEnabled?: boolean;
+  movieTitle?: string;
+  screeningLabel?: string;
+  screenImageUrl?: string;
+  onPreviewStateChange?: (previewing: boolean) => void;
 }
 
 function isRecommendationGoal(value: string): value is RecommendationGoal {
   return value === "balanced" || value === "comfort" || value === "price";
 }
 
-function CameraRig({ selectedSeat, previewing, yawDegrees, pitchDegrees }: CameraRigProps) {
+function CameraRig({ selectedSeat }: CameraRigProps) {
   const { camera, size } = useThree();
 
   if (!(camera instanceof PerspectiveCamera)) {
@@ -145,29 +273,31 @@ function CameraRig({ selectedSeat, previewing, yawDegrees, pitchDegrees }: Camer
 
   useEffect(() => {
     camera.up.set(0, 1, 0);
-    if (previewing && selectedSeat) {
-      const view = getSeatViewCamera(selectedSeat, size.width / size.height, yawDegrees, pitchDegrees);
-      camera.position.set(...view.position);
-      camera.fov = view.verticalFov;
-      camera.lookAt(...view.target);
-    } else {
-      camera.position.set(0, 8, 21);
-      camera.fov = 48;
-      camera.lookAt(0, 3.5, -4);
-    }
+    if (!selectedSeat) return;
+    const view = getSeatViewCamera(selectedSeat, size.width / size.height, 0, 0);
+    camera.position.set(...view.position);
+    camera.fov = view.verticalFov;
+    camera.lookAt(...view.target);
     camera.updateProjectionMatrix();
-  }, [camera, pitchDegrees, previewing, selectedSeat, size.height, size.width, yawDegrees]);
+  }, [camera, selectedSeat, size.height, size.width]);
 
   return null;
 }
 
-export function CinemaExplorer3D({ selectedSeatId: controlledSeatId, onSeatSelect }: CinemaExplorerProps = {}) {
-  const [resetKey, setResetKey] = useState(0);
+export function CinemaExplorer3D({
+  selectedSeatId: controlledSeatId,
+  onSeatSelect,
+  bookingEnabled = true,
+  movieTitle,
+  screeningLabel,
+  screenImageUrl,
+  onPreviewStateChange,
+}: CinemaExplorerProps = {}) {
   const [webGlAvailable, setWebGlAvailable] = useState(true);
   const [internalSeatId, setInternalSeatId] = useState<string>();
   const [previewing, setPreviewing] = useState(false);
-  const [yawDegrees, setYawDegrees] = useState(0);
-  const [pitchDegrees, setPitchDegrees] = useState(0);
+  const [viewMode, setViewMode] = useState<"3d" | "map">("map");
+  const previousSelectedSeatId = useRef<string>();
   const [recommendationGoal, setRecommendationGoal] = useState<RecommendationGoal>("balanced");
   const [maximumPrice, setMaximumPrice] = useState("");
   const [minimumVisibilityPercent, setMinimumVisibilityPercent] = useState(75);
@@ -189,6 +319,23 @@ export function CinemaExplorer3D({ selectedSeatId: controlledSeatId, onSeatSelec
   );
 
   useEffect(() => {
+    const seatChanged = previousSelectedSeatId.current !== selectedSeatId;
+    previousSelectedSeatId.current = selectedSeatId;
+
+    if (!bookingEnabled || !selectedSeatId) {
+      if (viewMode !== "map") setViewMode("map");
+      if (previewing) {
+        setPreviewing(false);
+        onPreviewStateChange?.(false);
+      }
+    } else if (seatChanged) {
+      setViewMode("3d");
+      setPreviewing(true);
+      onPreviewStateChange?.(true);
+    }
+  }, [bookingEnabled, onPreviewStateChange, previewing, selectedSeatId, viewMode]);
+
+  useEffect(() => {
     const canvas = document.createElement("canvas");
     try {
       setWebGlAvailable(Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl")));
@@ -197,79 +344,86 @@ export function CinemaExplorer3D({ selectedSeatId: controlledSeatId, onSeatSelec
     }
   }, []);
 
-  const count = (zone: SeatingZone) => seats.filter((seat) => seat.zone === zone).length;
-  const updateLook = (yaw: number, pitch: number) => {
-    const next = clampLookOffset(yaw, pitch);
-    setYawDegrees(next.yawDegrees);
-    setPitchDegrees(next.pitchDegrees);
-  };
-
   const chooseSeat = (seatId: string) => {
+    if (!bookingEnabled) return;
     if (!isSeatSelectionControlled) setInternalSeatId(seatId);
     onSeatSelect?.(seatId);
-    setPreviewing(false);
-    setYawDegrees(0);
-    setPitchDegrees(0);
+    setViewMode("3d");
+    setPreviewing(true);
+    onPreviewStateChange?.(true);
   };
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="relative min-h-[480px] overflow-hidden rounded-xl border border-border bg-[#090b18] sm:min-h-[620px]">
-        {webGlAvailable ? (
-          <SceneErrorBoundary>
-            <Canvas
-              key={resetKey}
-              shadows
-              dpr={[1, 1.5]}
-              camera={{ position: [0, 8, 21], fov: 48, near: 0.1, far: 100 }}
-              aria-label="Interactive procedural 3D cinema auditorium"
-            >
-              <CameraRig
-                selectedSeat={selectedSeat}
-                previewing={previewing}
-                yawDegrees={yawDegrees}
-                pitchDegrees={pitchDegrees}
-              />
-              <Auditorium seats={seats} selectedSeatId={selectedSeatId} onSeatSelect={chooseSeat} />
-              <OrbitControls
-                makeDefault
-                enabled={!previewing}
-                enableDamping
-                dampingFactor={0.08}
-                minDistance={7}
-                maxDistance={34}
-              />
-            </Canvas>
-          </SceneErrorBoundary>
-        ) : (
-          <div className="flex min-h-[480px] flex-col items-center justify-center p-6 text-center">
-            <AlertCircle className="mb-2 h-8 w-8 text-amber-400" />
-            <p className="font-semibold">3D preview unavailable</p>
-            <p className="mt-1 text-sm text-muted-foreground">WebGL is not available in this browser.</p>
-          </div>
-        )}
-        <span className="pointer-events-none absolute left-4 top-4 rounded-full border border-white/15 bg-black/55 px-3 py-1 text-xs text-white">
-          Simulated auditorium · 150 seats
-        </span>
-      </div>
-      <aside className="space-y-4 rounded-xl border border-border bg-card p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="font-semibold">CineVision Demo Auditorium</p>
-            <p className="mt-1 text-xs text-muted-foreground">Drag to look around · scroll or pinch to zoom</p>
-          </div>
+    <div id="seat-map" className="scroll-mt-24">
+      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300">03 · Choose your seat</p>
+          <h2 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">Explore the auditorium</h2>
+          <p className="mt-2 text-sm text-slate-400">Select a seat to open its fixed viewpoint. Camera movement is disabled; inventory is unknown.</p>
+        </div>
+        {viewMode === "3d" && selectedSeat && (
           <Button
+            type="button"
             variant="outline"
             size="sm"
-            aria-label="Reset camera"
             onClick={() => {
-              setYawDegrees(0);
-              setPitchDegrees(0);
-              setResetKey((key) => key + 1);
+              setViewMode("map");
+              setPreviewing(false);
+              onPreviewStateChange?.(false);
             }}
           >
-            <RotateCcw className="mr-2 h-3.5 w-3.5" />Reset
+            Choose another seat
           </Button>
+        )}
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        {viewMode === "3d" && selectedSeat ? (
+          <div className="relative h-[300px] min-h-[260px] overflow-hidden rounded-xl border border-white/10 bg-[#090b18] sm:h-[420px] sm:min-h-[340px]">
+            {webGlAvailable ? (
+              <SceneErrorBoundary>
+                <Canvas
+                  shadows
+                  dpr={[1, 1.5]}
+                  camera={{ position: [0, 8, 21], fov: 48, near: 0.1, far: 100 }}
+                  aria-label={`Fixed 3D view from seat ${selectedSeat?.id}`}
+                >
+                  <CameraRig selectedSeat={selectedSeat} />
+                  <Auditorium
+                    seats={seats}
+                    selectedSeatId={selectedSeatId}
+                    onSeatSelect={chooseSeat}
+                    screenImageUrl={screenImageUrl}
+                  />
+                </Canvas>
+              </SceneErrorBoundary>
+            ) : (
+              <div className="flex h-full min-h-[260px] flex-col items-center justify-center p-6 text-center">
+                <AlertCircle className="mb-2 h-8 w-8 text-amber-400" />
+                <p className="font-semibold">3D preview unavailable</p>
+                <p className="mt-1 text-sm text-muted-foreground">WebGL is not available in this browser.</p>
+              </div>
+            )}
+            <span className="pointer-events-none absolute left-4 top-4 rounded-full border border-white/15 bg-black/55 px-3 py-1 text-xs text-white">
+              Fixed seat view · {selectedSeat?.id}
+            </span>
+          </div>
+        ) : (
+          <SeatMap
+            seats={seats}
+            selectedSeatId={selectedSeatId}
+            onSeatSelect={chooseSeat}
+            bookingEnabled={bookingEnabled}
+          />
+        )}
+        <aside className="space-y-4 rounded-xl border border-white/10 bg-[#11111a] p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="font-semibold">{previewing ? `Viewing from seat ${selectedSeat?.id}` : "CineVision Demo Auditorium"}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {previewing ? "Fixed camera · choose another seat to change viewpoint." : "Choose a seat to preview this generated auditorium from its position."}
+            </p>
+          </div>
         </div>
         <section aria-labelledby="seat-recommendations-heading" className="space-y-3 rounded-lg border border-primary/20 bg-primary/5 p-3">
           <div>
@@ -343,6 +497,7 @@ export function CinemaExplorer3D({ selectedSeatId: controlledSeatId, onSeatSelec
                     size="sm"
                     className="mt-2 w-full"
                     aria-label={`Choose recommended seat ${recommendation.seat.id}`}
+                    disabled={!bookingEnabled}
                     onClick={() => chooseSeat(recommendation.seat.id)}
                   >
                     {selectedSeatId === recommendation.seat.id ? "Selected seat" : "Choose seat"}
@@ -366,6 +521,7 @@ export function CinemaExplorer3D({ selectedSeatId: controlledSeatId, onSeatSelec
             aria-label="Choose a seat"
             value={selectedSeatId ?? ""}
             onChange={(event) => chooseSeat(event.target.value)}
+            disabled={!bookingEnabled}
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
             <option value="">Select a seat ID</option>
@@ -412,15 +568,15 @@ export function CinemaExplorer3D({ selectedSeatId: controlledSeatId, onSeatSelec
               <dl className="grid grid-cols-3 gap-2 border-t border-border pt-3 text-center text-[11px]">
                 <div>
                   <dt className="text-muted-foreground">Visibility input</dt>
-                  <dd className="mt-1 font-medium">{seatAssessment.comfortFactors.visibility}/100</dd>
+                  <dd className="mt-1 font-medium">{Math.round(seatAssessment.comfortFactors.visibility)}/100</dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Angle input</dt>
-                  <dd className="mt-1 font-medium">{seatAssessment.comfortFactors.viewingAngle}/100</dd>
+                  <dd className="mt-1 font-medium">{Math.round(seatAssessment.comfortFactors.viewingAngle)}/100</dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Distance input</dt>
-                  <dd className="mt-1 font-medium">{seatAssessment.comfortFactors.distance}/100</dd>
+                  <dd className="mt-1 font-medium">{Math.round(seatAssessment.comfortFactors.distance)}/100</dd>
                 </div>
               </dl>
               <p className="text-xs leading-relaxed text-muted-foreground">
@@ -429,61 +585,52 @@ export function CinemaExplorer3D({ selectedSeatId: controlledSeatId, onSeatSelec
               </p>
             </section>
           )}
-          {!previewing ? (
-            <Button className="w-full" disabled={!selectedSeat} onClick={() => setPreviewing(true)}>
-              <Eye className="mr-2 h-4 w-4" />Preview from this seat
-            </Button>
-          ) : (
+          {previewing && (
             <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
               <div className="flex items-center gap-2 text-sm font-semibold">
                 <Armchair className="h-4 w-4 text-primary" />
                 Simulated seated view · {selectedSeat?.id}
               </div>
               <p className="text-xs text-muted-foreground">
-                Seated eye height 1.2 m · 75° horizontal field of view · approximate screen direction.
+                Seated eye height 1.2 m · 75° horizontal field of view · approximate screen direction. The camera is fixed and cannot be moved.
               </p>
-              <div className="grid grid-cols-3 gap-2" aria-label="Limited look-around controls">
-                <span />
-                <Button variant="outline" size="sm" aria-label="Look up" onClick={() => updateLook(yawDegrees, pitchDegrees + 2)}>
-                  <ChevronUp className="h-4 w-4" />
-                </Button>
-                <span />
-                <Button variant="outline" size="sm" aria-label="Look left" onClick={() => updateLook(yawDegrees - 3, pitchDegrees)}>
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button variant="outline" size="sm" aria-label="Look forward" onClick={() => updateLook(0, 0)}>
-                  <Eye className="h-4 w-4" />
-                </Button>
-                <Button variant="outline" size="sm" aria-label="Look right" onClick={() => updateLook(yawDegrees + 3, pitchDegrees)}>
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-                <span />
-                <Button variant="outline" size="sm" aria-label="Look down" onClick={() => updateLook(yawDegrees, pitchDegrees - 2)}>
-                  <ChevronDown className="h-4 w-4" />
-                </Button>
-                <span />
-              </div>
-              <Button variant="secondary" className="w-full" onClick={() => setPreviewing(false)}>
-                Return to auditorium
-              </Button>
             </div>
           )}
         </div>
-        {(["VIP", "Premium", "Standard"] as SeatingZone[]).map((zone) => (
-          <div key={zone} className="flex items-center justify-between rounded-lg border border-border p-3">
-            <span className="flex items-center gap-2 text-sm">
-              <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: zoneColors[zone] }} />
-              {zone}
-            </span>
-            <span className="text-right text-xs text-muted-foreground">
-              {count(zone)} seats · from €{zone === "VIP" ? "21" : zone === "Premium" ? "15" : "11"}
-            </span>
+        <section aria-labelledby="booking-summary-heading" className="space-y-3 rounded-lg border border-violet-300/20 bg-violet-300/[0.05] p-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="booking-summary-heading" className="text-sm font-semibold">Your selection</h2>
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-200">Demo only</span>
           </div>
-        ))}
-        <p className="rounded-lg bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-200">
-          Prices and auditorium geometry are simulated for demonstration. They do not represent a real cinema or live offer.
-        </p>
+          <dl className="space-y-2 text-xs">
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Movie</dt>
+              <dd className="max-w-[65%] truncate text-right font-medium">{movieTitle || "Choose a movie"}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Showtime</dt>
+              <dd className="max-w-[65%] truncate text-right font-medium">{screeningLabel || "Choose a demo time"}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Seat</dt>
+              <dd className="text-right font-medium">{selectedSeat ? `${selectedSeat.id} · ${selectedSeat.zone}` : "Choose a seat"}</dd>
+            </div>
+            {selectedSeat && (
+              <div className="flex justify-between gap-3 border-t border-white/10 pt-2">
+                <dt className="text-muted-foreground">Simulated price</dt>
+                <dd className="text-right font-semibold">€{selectedSeat.simulatedPrice.toFixed(2)}</dd>
+              </div>
+            )}
+          </dl>
+          <Button className="w-full" disabled title="Online booking is not implemented yet">
+            Booking is coming soon
+          </Button>
+          <p className="text-[10px] leading-relaxed text-muted-foreground">
+            Fictional demo cinema, showtimes, prices and availability. No reservation or payment is made.
+          </p>
+        </section>
       </aside>
+    </div>
     </div>
   );
 }
